@@ -305,6 +305,10 @@ fun ElemensysGstApp(
                                 onQuantityChange = viewModel::onQuantityChange,
                                 onDiscountChange = viewModel::onDiscountChange,
                                 onTaxModeChange = viewModel::onTaxModeChange,
+                                onFromTaxInputModeChange = viewModel::onFromTaxInputModeChange,
+                                onCgstAmountChange = viewModel::onCgstAmountChange,
+                                onSgstAmountChange = viewModel::onSgstAmountChange,
+                                onCessAmountChange = viewModel::onCessAmountChange,
                                 onSupplyTypeChange = viewModel::onSupplyTypeChange,
                                 onToggleAdvanced = viewModel::toggleAdvancedOptions,
                                 onToggleComparison = viewModel::toggleAllSlabsComparison,
@@ -527,8 +531,11 @@ private fun buildClipboardSummary(result: GstCalculationResult): String {
     return buildString {
         appendLine("Elemensys GST Calculator Summary")
         appendLine("Mode: ${result.input.taxMode.label} | Rate: $rateStr%")
-        appendLine("Net Base Amount: ${GstCalculatorEngine.formatMoney(result.netTaxableAmount, currency)}")
+        appendLine("Taxable Value: ${GstCalculatorEngine.formatMoney(result.netTaxableAmount, currency)}")
         appendLine(taxLines)
+        if (result.cessAmount > java.math.BigDecimal.ZERO) {
+            appendLine("Cess: ${GstCalculatorEngine.formatMoney(result.cessAmount, currency)}")
+        }
         appendLine("Total Tax: ${GstCalculatorEngine.formatMoney(result.totalTaxWithCess, currency)}")
         appendLine("Grand Total: ${GstCalculatorEngine.formatMoney(result.grandTotalAmount, currency)}")
         appendLine()

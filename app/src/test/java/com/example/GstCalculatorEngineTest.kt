@@ -91,4 +91,73 @@ class GstCalculatorEngineTest {
         val categorySearch = com.example.data.HsnDirectoryData.filter(query = "", categoryFilter = "Electronics & IT")
         assertTrue(categorySearch.any { it.hsnCode == "8517" })
     }
+
+    @Test
+    fun fromTax_totalGst_intraState_calculatesTaxableValue() {
+        val result = GstCalculatorEngine.calculate(
+            GstCalculationInput(
+                amount = BigDecimal("1800"),
+                gstRatePercent = BigDecimal("18"),
+                taxMode = TaxMode.FROM_TAX,
+                supplyType = SupplyType.INTRA_STATE,
+                fromTaxInputMode = com.example.domain.FromTaxInputMode.TOTAL_TAX
+            )
+        )
+
+        assertEquals(BigDecimal("10000.00"), result.netTaxableAmount)
+        assertEquals(BigDecimal("900.00"), result.cgstAmount)
+        assertEquals(BigDecimal("900.00"), result.sgstAmount)
+        assertEquals(BigDecimal("1800.00"), result.totalGstAmount)
+        assertEquals(BigDecimal("11800.00"), result.grandTotalAmount)
+        assertTrue(result.slabComparison.none { it.rateValue.compareTo(BigDecimal.ZERO) == 0 })
+    }
+
+    @Test
+    fun fromTax_splitCgstSgst_withCess_calculatesTaxableValue() {
+        val result = GstCalculatorEngine.calculate(
+            GstCalculationInput(
+                amount = BigDecimal.ZERO,
+                gstRatePercent = BigDecimal("18"),
+                taxMode = TaxMode.FROM_TAX,
+                supplyType = SupplyType.INTRA_STATE,
+                fromTaxInputMode = com.example.domain.FromTaxInputMode.SPLIT_TAX,
+                cgstInputAmount = BigDecimal("900"),
+                sgstInputAmount = BigDecimal("900"),
+                cessInputAmount = BigDecimal("150")
+            )
+        )
+
+        assertEquals(BigDecimal("10000.00"), result.netTaxableAmount)
+        assertEquals(BigDecimal("1800.00"), result.totalGstAmount)
+        assertEquals(BigDecimal("150.00"), result.cessAmount)
+        assertEquals(BigDecimal("1950.00"), result.totalTaxWithCess)
+        assertEquals(BigDecimal("11950.00"), result.grandTotalAmount)
+        assertEquals(4, result.steps.size)
+    }
+
+    @Test
+    fun fromTax_interStateAndZeroRateGuard() {
+        val igstResult = GstCalculatorEngine.calculate(
+            GstCalculationInput(
+                amount = BigDecimal("500"),
+                gstRatePercent = BigDecimal("5"),
+                taxMode = TaxMode.FROM_TAX,
+                supplyType = SupplyType.INTER_STATE
+            )
+        )
+        assertEquals(BigDecimal("10000.00"), igstResult.netTaxableAmount)
+        assertEquals(BigDecimal("500.00"), igstResult.igstAmount)
+        assertEquals(BigDecimal("10500.00"), igstResult.grandTotalAmount)
+
+        val zeroRateResult = GstCalculatorEngine.calculate(
+            GstCalculationInput(
+                amount = BigDecimal("500"),
+                gstRatePercent = BigDecimal.ZERO,
+                taxMode = TaxMode.FROM_TAX,
+                supplyType = SupplyType.INTRA_STATE
+            )
+        )
+        assertEquals(BigDecimal("0.00"), zeroRateResult.netTaxableAmount)
+        assertEquals(BigDecimal("500.00"), zeroRateResult.grandTotalAmount)
+    }
 }

@@ -95,6 +95,20 @@ object GstCalculatorEngine {
         val safeGstRate = input.gstRatePercent.max(BigDecimal.ZERO).min(HUNDRED)
         val safeCessRate = input.cessRatePercent.max(BigDecimal.ZERO).min(HUNDRED)
         val safeDiscountRate = input.discountPercent.max(BigDecimal.ZERO).min(HUNDRED)
+        val safeCgstInput = input.cgstInputAmount.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
+        val safeSgstInput = input.sgstInputAmount.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
+        val safeCessInput = input.cessInputAmount.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
+
+        if (input.taxMode == TaxMode.FROM_TAX) {
+            return calculateFromTax(
+                input = input,
+                safeTotalTaxInput = safeAmount,
+                safeGstRate = safeGstRate,
+                safeCgstInput = safeCgstInput,
+                safeSgstInput = safeSgstInput,
+                safeCessInput = safeCessInput
+            )
+        }
 
         val rawGross = safeAmount.multiply(BigDecimal(safeQty))
         val discountAmt = if (safeDiscountRate > BigDecimal.ZERO) {
@@ -220,7 +234,10 @@ object GstCalculatorEngine {
                 quantity = safeQty,
                 gstRatePercent = safeGstRate,
                 cessRatePercent = safeCessRate,
-                discountPercent = safeDiscountRate
+                discountPercent = safeDiscountRate,
+                cgstInputAmount = safeCgstInput,
+                sgstInputAmount = safeSgstInput,
+                cessInputAmount = safeCessInput
             ),
             grossInputTotal = rawGross.setScale(2, RoundingMode.HALF_UP),
             discountAmount = discountAmt,
@@ -239,6 +256,235 @@ object GstCalculatorEngine {
             steps = steps,
             slabComparison = comparisons
         )
+    }
+
+    private fun calculateFromTax(
+        input: GstCalculationInput,
+        safeTotalTaxInput: BigDecimal,
+        safeGstRate: BigDecimal,
+        safeCgstInput: BigDecimal,
+        safeSgstInput: BigDecimal,
+        safeCessInput: BigDecimal
+    ): GstCalculationResult {
+        val zeroMoney = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+        val useSplitInputs = input.supplyType == SupplyType.INTRA_STATE &&
+            input.fromTaxInputMode == FromTaxInputMode.SPLIT_TAX
+
+        val cgstAmt: BigDecimal
+        val sgstAmt: BigDecimal
+        val igstAmt: BigDecimal
+        val totalGst: BigDecimal
+
+        if (useSplitInputs) {
+            cgstAmt = safeCgstInput
+            sgstAmt = safeSgstInput
+            igstAmt = zeroMoney
+            totalGst = cgstAmt.add(sgstAmt).setScale(2, RoundingMode.HALF_UP)
+        } else if (input.supplyType == SupplyType.INTRA_STATE) {
+            totalGst = safeTotalTaxInput.setScale(2, RoundingMode.HALF_UP)
+            cgstAmt = totalGst.divide(TWO, 2, RoundingMode.HALF_UP)
+            sgstAmt = totalGst.subtract(cgstAmt).setScale(2, RoundingMode.HALF_UP)
+            igstAmt = zeroMoney
+        } else {
+            totalGst = safeTotalTaxInput.setScale(2, RoundingMode.HALF_UP)
+            cgstAmt = zeroMoney
+            sgstAmt = zeroMoney
+            igstAmt = totalGst
+        }
+
+        val cgstRate: BigDecimal
+        val sgstRate: BigDecimal
+        val igstRate: BigDecimal
+        if (input.supplyType == SupplyType.INTRA_STATE) {
+            cgstRate = safeGstRate.divide(TWO, 4, RoundingMode.HALF_UP).stripTrailingZeros()
+            sgstRate = cgstRate
+            igstRate = BigDecimal.ZERO
+        } else {
+            cgstRate = BigDecimal.ZERO
+            sgstRate = BigDecimal.ZERO
+            igstRate = safeGstRate.stripTrailingZeros()
+        }
+
+        val netTaxable = if (safeGstRate > BigDecimal.ZERO) {
+            totalGst.multiply(HUNDRED).divide(safeGstRate, 2, RoundingMode.HALF_UP)
+        } else {
+            zeroMoney
+        }
+
+        val cessAmt = safeCessInput
+        val totalTaxWithCess = totalGst.add(cessAmt).setScale(2, RoundingMode.HALF_UP)
+        val grandTotal = if (safeGstRate > BigDecimal.ZERO) {
+            netTaxable.add(totalTaxWithCess).setScale(2, RoundingMode.HALF_UP)
+        } else {
+            totalTaxWithCess
+        }
+
+        val effectiveTaxShare = if (grandTotal > BigDecimal.ZERO) {
+            totalTaxWithCess.multiply(HUNDRED).divide(grandTotal, 2, RoundingMode.HALF_UP)
+        } else {
+            zeroMoney
+        }
+
+        val steps = buildFromTaxSteps(
+            currency = input.currencySymbol,
+            useSplitInputs = useSplitInputs,
+            supplyType = input.supplyType,
+            gstRate = safeGstRate,
+            cgstRate = cgstRate,
+            sgstRate = sgstRate,
+            cgstAmt = cgstAmt,
+            sgstAmt = sgstAmt,
+            igstAmt = igstAmt,
+            totalGst = totalGst,
+            cessAmt = cessAmt,
+            netTaxable = netTaxable,
+            grandTotal = grandTotal
+        )
+
+        val comparisons = STANDARD_SLABS
+            .filter { it > BigDecimal.ZERO }
+            .map { slabRate ->
+                val slabBase = totalGst.multiply(HUNDRED).divide(slabRate, 2, RoundingMode.HALF_UP)
+                val slabTotal = slabBase.add(totalGst).add(cessAmt).setScale(2, RoundingMode.HALF_UP)
+                SlabComparisonItem(
+                    rateDisplay = "${formatRate(slabRate)}%",
+                    rateValue = slabRate,
+                    baseAmount = slabBase,
+                    gstAmount = totalGst,
+                    totalAmount = slabTotal
+                )
+            }
+
+        return GstCalculationResult(
+            input = input.copy(
+                amount = totalGst,
+                quantity = 1,
+                gstRatePercent = safeGstRate,
+                cessRatePercent = BigDecimal.ZERO,
+                discountPercent = BigDecimal.ZERO,
+                cgstInputAmount = cgstAmt,
+                sgstInputAmount = sgstAmt,
+                cessInputAmount = cessAmt
+            ),
+            grossInputTotal = totalTaxWithCess,
+            discountAmount = zeroMoney,
+            netTaxableAmount = netTaxable,
+            cgstRatePercent = cgstRate,
+            sgstRatePercent = sgstRate,
+            igstRatePercent = igstRate,
+            cgstAmount = cgstAmt,
+            sgstAmount = sgstAmt,
+            igstAmount = igstAmt,
+            cessAmount = cessAmt,
+            totalGstAmount = totalGst,
+            totalTaxWithCess = totalTaxWithCess,
+            grandTotalAmount = grandTotal,
+            effectiveTaxSharePercent = effectiveTaxShare,
+            steps = steps,
+            slabComparison = comparisons
+        )
+    }
+
+    private fun buildFromTaxSteps(
+        currency: String,
+        useSplitInputs: Boolean,
+        supplyType: SupplyType,
+        gstRate: BigDecimal,
+        cgstRate: BigDecimal,
+        sgstRate: BigDecimal,
+        cgstAmt: BigDecimal,
+        sgstAmt: BigDecimal,
+        igstAmt: BigDecimal,
+        totalGst: BigDecimal,
+        cessAmt: BigDecimal,
+        netTaxable: BigDecimal,
+        grandTotal: BigDecimal
+    ): List<GstStep> {
+        val steps = mutableListOf<GstStep>()
+        var stepIdx = 1
+
+        // Step 1: Identify entered tax amount(s)
+        if (useSplitInputs) {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Combine Entered Tax Components",
+                    formula = "Total GST = CGST + SGST",
+                    calculation = "${formatMoney(cgstAmt, currency)} + ${formatMoney(sgstAmt, currency)}",
+                    resultFormatted = formatMoney(totalGst, currency)
+                )
+            )
+        } else if (supplyType == SupplyType.INTRA_STATE) {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Identify Entered GST & Split (CGST + SGST)",
+                    formula = "CGST = SGST = Total GST ÷ 2 (${formatRate(cgstRate)}% each)",
+                    calculation = "${formatMoney(totalGst, currency)} ÷ 2 → CGST ${formatMoney(cgstAmt, currency)} + SGST ${formatMoney(sgstAmt, currency)}",
+                    resultFormatted = formatMoney(totalGst, currency)
+                )
+            )
+        } else {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Identify Entered IGST Amount",
+                    formula = "Total GST = IGST (${formatRate(gstRate)}%)",
+                    calculation = "Single integrated tax amount entered for inter-state supply",
+                    resultFormatted = formatMoney(igstAmt, currency)
+                )
+            )
+        }
+
+        // Step 2: Reverse-calculate Taxable Value from GST amount & rate
+        if (gstRate > BigDecimal.ZERO) {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Calculate Taxable Value (${formatRate(gstRate)}% Rate)",
+                    formula = "Taxable Value = (Total GST × 100) ÷ GST Rate",
+                    calculation = "(${formatMoney(totalGst, currency)} × 100) ÷ ${formatRate(gstRate)}",
+                    resultFormatted = formatMoney(netTaxable, currency)
+                )
+            )
+        } else {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Select a Non-Zero GST Rate",
+                    formula = "Taxable Value = (Total GST × 100) ÷ GST Rate",
+                    calculation = "Cannot divide by 0% GST rate. Choose 0.25% – 40% or a custom rate.",
+                    resultFormatted = formatMoney(BigDecimal.ZERO, currency)
+                )
+            )
+        }
+
+        // Step 3: Optional Cess note
+        if (cessAmt > BigDecimal.ZERO) {
+            steps.add(
+                GstStep(
+                    stepNumber = stepIdx++,
+                    title = "Add Entered Compensation Cess",
+                    formula = "Total Tax = Total GST + Cess",
+                    calculation = "${formatMoney(totalGst, currency)} + ${formatMoney(cessAmt, currency)}",
+                    resultFormatted = formatMoney(totalGst.add(cessAmt), currency)
+                )
+            )
+        }
+
+        // Step 4: Gross Invoice Total
+        val cessPart = if (cessAmt > BigDecimal.ZERO) " + ${formatMoney(cessAmt, currency)}" else ""
+        steps.add(
+            GstStep(
+                stepNumber = stepIdx,
+                title = "Calculate Gross Invoice Total",
+                formula = if (cessAmt > BigDecimal.ZERO) "Total = Taxable Value + GST + Cess" else "Total = Taxable Value + GST",
+                calculation = "${formatMoney(netTaxable, currency)} + ${formatMoney(totalGst, currency)}$cessPart",
+                resultFormatted = formatMoney(grandTotal, currency)
+            )
+        )
+
+        return steps
     }
 
     private fun buildSteps(

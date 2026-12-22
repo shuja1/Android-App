@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.BusinessProfile
+import com.example.domain.FromTaxInputMode
 import com.example.domain.SavedGstCalculation
 import com.example.domain.SupplyType
 import com.example.domain.TaxMode
@@ -125,7 +126,13 @@ class GstHistoryRepository(private val context: Context) {
                             currencySymbol = obj.optString("currencySymbol", "₹"),
                             netTaxableFormatted = obj.optString("netTaxableFormatted", ""),
                             totalTaxFormatted = obj.optString("totalTaxFormatted", ""),
-                            grandTotalFormatted = obj.optString("grandTotalFormatted", "")
+                            grandTotalFormatted = obj.optString("grandTotalFormatted", ""),
+                            fromTaxInputMode = runCatching {
+                                FromTaxInputMode.valueOf(obj.optString("fromTaxInputMode", FromTaxInputMode.TOTAL_TAX.name))
+                            }.getOrDefault(FromTaxInputMode.TOTAL_TAX),
+                            cgstInputAmount = obj.optString("cgstInputAmount", "0"),
+                            sgstInputAmount = obj.optString("sgstInputAmount", "0"),
+                            cessInputAmount = obj.optString("cessInputAmount", "0")
                         )
                     )
                 }
@@ -153,6 +160,10 @@ class GstHistoryRepository(private val context: Context) {
                 put("netTaxableFormatted", item.netTaxableFormatted)
                 put("totalTaxFormatted", item.totalTaxFormatted)
                 put("grandTotalFormatted", item.grandTotalFormatted)
+                put("fromTaxInputMode", item.fromTaxInputMode.name)
+                put("cgstInputAmount", item.cgstInputAmount)
+                put("sgstInputAmount", item.sgstInputAmount)
+                put("cessInputAmount", item.cessInputAmount)
             }
             array.put(obj)
         }

@@ -4,7 +4,13 @@ import java.math.BigDecimal
 
 enum class TaxMode(val label: String, val shortLabel: String) {
     EXCLUSIVE("Exclusive of GST (+ GST)", "Add GST"),
-    INCLUSIVE("Inclusive of GST (- GST)", "Remove GST")
+    INCLUSIVE("Inclusive of GST (- GST)", "Remove GST"),
+    FROM_TAX("From Tax Details → Taxable Value", "From Tax")
+}
+
+enum class FromTaxInputMode(val label: String) {
+    TOTAL_TAX("Total GST"),
+    SPLIT_TAX("CGST + SGST")
 }
 
 enum class SupplyType(val label: String, val shortLabel: String) {
@@ -66,7 +72,11 @@ data class GstCalculationInput(
     val discountPercent: BigDecimal = BigDecimal.ZERO,
     val taxMode: TaxMode = TaxMode.EXCLUSIVE,
     val supplyType: SupplyType = SupplyType.INTRA_STATE,
-    val currencySymbol: String = "₹"
+    val currencySymbol: String = "₹",
+    val fromTaxInputMode: FromTaxInputMode = FromTaxInputMode.TOTAL_TAX,
+    val cgstInputAmount: BigDecimal = BigDecimal.ZERO,
+    val sgstInputAmount: BigDecimal = BigDecimal.ZERO,
+    val cessInputAmount: BigDecimal = BigDecimal.ZERO
 )
 
 data class GstCalculationResult(
@@ -105,7 +115,11 @@ data class SavedGstCalculation(
     val currencySymbol: String,
     val netTaxableFormatted: String,
     val totalTaxFormatted: String,
-    val grandTotalFormatted: String
+    val grandTotalFormatted: String,
+    val fromTaxInputMode: FromTaxInputMode = FromTaxInputMode.TOTAL_TAX,
+    val cgstInputAmount: String = "0",
+    val sgstInputAmount: String = "0",
+    val cessInputAmount: String = "0"
 )
 
 data class BusinessProfile(

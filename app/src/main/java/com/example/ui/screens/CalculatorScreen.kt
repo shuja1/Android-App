@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.QrCode2
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.FromTaxInputMode
 import com.example.domain.GstCalculationResult
 import com.example.domain.GstCalculatorEngine
 import com.example.domain.GstStep
@@ -98,6 +100,10 @@ fun CalculatorScreen(
     onQuantityChange: (String) -> Unit,
     onDiscountChange: (String) -> Unit,
     onTaxModeChange: (TaxMode) -> Unit,
+    onFromTaxInputModeChange: (FromTaxInputMode) -> Unit,
+    onCgstAmountChange: (String) -> Unit,
+    onSgstAmountChange: (String) -> Unit,
+    onCessAmountChange: (String) -> Unit,
     onSupplyTypeChange: (SupplyType) -> Unit,
     onToggleAdvanced: () -> Unit,
     onToggleComparison: () -> Unit,
@@ -162,6 +168,10 @@ fun CalculatorScreen(
                             onQuantityChange = onQuantityChange,
                             onDiscountChange = onDiscountChange,
                             onTaxModeChange = onTaxModeChange,
+                            onFromTaxInputModeChange = onFromTaxInputModeChange,
+                            onCgstAmountChange = onCgstAmountChange,
+                            onSgstAmountChange = onSgstAmountChange,
+                            onCessAmountChange = onCessAmountChange,
                             onSupplyTypeChange = onSupplyTypeChange,
                             onToggleAdvanced = onToggleAdvanced,
                             onCurrencyChange = onCurrencyChange,
@@ -216,6 +226,10 @@ fun CalculatorScreen(
                         onQuantityChange = onQuantityChange,
                         onDiscountChange = onDiscountChange,
                         onTaxModeChange = onTaxModeChange,
+                        onFromTaxInputModeChange = onFromTaxInputModeChange,
+                        onCgstAmountChange = onCgstAmountChange,
+                        onSgstAmountChange = onSgstAmountChange,
+                        onCessAmountChange = onCessAmountChange,
                         onSupplyTypeChange = onSupplyTypeChange,
                         onToggleAdvanced = onToggleAdvanced,
                         onCurrencyChange = onCurrencyChange,
@@ -294,14 +308,18 @@ private fun HeroLedgerResultCard(
                 )
             }
 
+            val isFromTax = result.input.taxMode == TaxMode.FROM_TAX
             Column {
                 Text(
-                    text = "Gross Invoice Total",
+                    text = if (isFromTax) "Taxable Value" else "Gross Invoice Total",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color(0xFFC8F7E4)
                 )
                 Text(
-                    text = GstCalculatorEngine.formatMoney(result.grandTotalAmount, currency),
+                    text = GstCalculatorEngine.formatMoney(
+                        if (isFromTax) result.netTaxableAmount else result.grandTotalAmount,
+                        currency
+                    ),
                     style = MaterialTheme.typography.displayMedium,
                     color = Color.White,
                     maxLines = 1,
@@ -319,12 +337,15 @@ private fun HeroLedgerResultCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Net Base Amount",
+                        text = if (isFromTax) "Gross Invoice Total" else "Net Base Amount",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFC8F7E4)
                     )
                     Text(
-                        text = GstCalculatorEngine.formatMoney(result.netTaxableAmount, currency),
+                        text = GstCalculatorEngine.formatMoney(
+                            if (isFromTax) result.grandTotalAmount else result.netTaxableAmount,
+                            currency
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.testTag("hero_net_base_text")
@@ -471,12 +492,21 @@ private fun CalculatorInputCard(
     onQuantityChange: (String) -> Unit,
     onDiscountChange: (String) -> Unit,
     onTaxModeChange: (TaxMode) -> Unit,
+    onFromTaxInputModeChange: (FromTaxInputMode) -> Unit,
+    onCgstAmountChange: (String) -> Unit,
+    onSgstAmountChange: (String) -> Unit,
+    onCessAmountChange: (String) -> Unit,
     onSupplyTypeChange: (SupplyType) -> Unit,
     onToggleAdvanced: () -> Unit,
     onCurrencyChange: (String) -> Unit,
     onBrowseHsn: () -> Unit,
     onClearActiveHsn: () -> Unit
 ) {
+    val isFromTax = uiState.taxMode == TaxMode.FROM_TAX
+    val useSplitInputs = isFromTax &&
+        uiState.supplyType == SupplyType.INTRA_STATE &&
+        uiState.fromTaxInputMode == FromTaxInputMode.SPLIT_TAX
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -488,22 +518,17 @@ private fun CalculatorInputCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Amount Input + Currency Selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Tax Mode Segmented Control (top of card so switching modes keeps tabs steady)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (uiState.taxMode == TaxMode.EXCLUSIVE) {
-                            "Base Amount (Before GST)"
-                        } else {
-                            "Total Amount (Including GST)"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
+                        text = "Calculation Mode",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     CurrencySelectorChip(
                         selectedSymbol = uiState.currencySymbol,
@@ -511,71 +536,6 @@ private fun CalculatorInputCard(
                         testTag = "calculator_currency_selector"
                     )
                 }
-
-                OutlinedTextField(
-                    value = uiState.amountText,
-                    onValueChange = onAmountChange,
-                    prefix = {
-                        Text(
-                            text = uiState.currencySymbol,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailingIcon = {
-                        if (uiState.amountText.isNotEmpty()) {
-                            IconButton(
-                                onClick = onClearAmount,
-                                modifier = Modifier.testTag("clear_amount_button")
-                            ) {
-                                Icon(Icons.Rounded.Clear, contentDescription = "Clear amount")
-                            }
-                        }
-                    },
-                    textStyle = MaterialTheme.typography.headlineMedium,
-                    placeholder = { Text("0.00") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("amount_input_field")
-                )
-
-                // Quick Increment Chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(100L, 500L, 1000L, 5000L, 10000L).forEach { delta ->
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onAddQuickAmount(delta) }
-                                .testTag("quick_add_$delta")
-                        ) {
-                            Text(
-                                text = "+$delta",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Tax Mode Segmented Control
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Calculation Mode",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     TaxMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
@@ -590,6 +550,197 @@ private fun CalculatorInputCard(
                             Text(mode.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                }
+            }
+
+            // Amount or Tax Details Input Section
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isFromTax && uiState.supplyType == SupplyType.INTRA_STATE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Enter Tax Details:",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FromTaxInputMode.entries.forEach { inputMode ->
+                            val selected = uiState.fromTaxInputMode == inputMode
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onFromTaxInputModeChange(inputMode) },
+                                label = {
+                                    Text(
+                                        text = inputMode.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                modifier = Modifier.testTag("from_tax_input_${inputMode.name.lowercase()}")
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = when {
+                            isFromTax -> "IGST Tax Amount"
+                            uiState.taxMode == TaxMode.EXCLUSIVE -> "Base Amount (Before GST)"
+                            else -> "Total Amount (Including GST)"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (useSplitInputs) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.cgstAmountText,
+                            onValueChange = onCgstAmountChange,
+                            label = { Text("CGST Amount") },
+                            prefix = {
+                                Text(
+                                    text = uiState.currencySymbol,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cgst_amount_input")
+                        )
+                        OutlinedTextField(
+                            value = uiState.sgstAmountText,
+                            onValueChange = onSgstAmountChange,
+                            label = { Text("SGST Amount") },
+                            prefix = {
+                                Text(
+                                    text = uiState.currencySymbol,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sgst_amount_input")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        ) {
+                            Text(
+                                text = "Total GST: ${GstCalculatorEngine.formatMoney(uiState.result.totalGstAmount, uiState.currencySymbol)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        Text(
+                            text = "CGST & SGST auto-synced",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = uiState.amountText,
+                        onValueChange = onAmountChange,
+                        prefix = {
+                            Text(
+                                text = uiState.currencySymbol,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.amountText.isNotEmpty()) {
+                                IconButton(
+                                    onClick = onClearAmount,
+                                    modifier = Modifier.testTag("clear_amount_button")
+                                ) {
+                                    Icon(Icons.Rounded.Clear, contentDescription = "Clear amount")
+                                }
+                            }
+                        },
+                        textStyle = MaterialTheme.typography.headlineMedium,
+                        placeholder = { Text("0.00") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("amount_input_field")
+                    )
+
+                    // Quick Increment Chips
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(100L, 500L, 1000L, 5000L, 10000L).forEach { delta ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onAddQuickAmount(delta) }
+                                    .testTag("quick_add_$delta")
+                            ) {
+                                Text(
+                                    text = "+$delta",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isFromTax) {
+                    OutlinedTextField(
+                        value = uiState.cessAmountText,
+                        onValueChange = onCessAmountChange,
+                        label = { Text("Compensation Cess Amount (Optional)") },
+                        prefix = {
+                            Text(
+                                text = uiState.currencySymbol,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        placeholder = { Text("0.00") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("cess_amount_input")
+                    )
                 }
             }
 
@@ -749,87 +900,129 @@ private fun CalculatorInputCard(
                             .testTag("custom_gst_rate_input")
                     )
                 }
+
+                AnimatedVisibility(
+                    visible = isFromTax && uiState.result.input.gstRatePercent.compareTo(BigDecimal.ZERO) == 0,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Select a rate above 0% to compute Taxable Value.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = { onSelectStandardRate(BigDecimal("18")) },
+                                modifier = Modifier.testTag("use_18_percent_button")
+                            ) {
+                                Text("Use 18%")
+                            }
+                        }
+                    }
+                }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (!isFromTax) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Expandable Quantity, Discount & Cess
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onToggleAdvanced)
-                    .padding(vertical = 6.dp)
-                    .testTag("toggle_advanced_options"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+                // Expandable Quantity, Discount & Cess
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onToggleAdvanced)
+                        .padding(vertical = 6.dp)
+                        .testTag("toggle_advanced_options"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Quantity, Discount & Cess %",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Quantity, Discount & Cess %",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        imageVector = if (uiState.showAdvancedOptions) {
+                            Icons.Rounded.ExpandLess
+                        } else {
+                            Icons.Rounded.ExpandMore
+                        },
+                        contentDescription = "Toggle advanced fields",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(
-                    imageVector = if (uiState.showAdvancedOptions) {
-                        Icons.Rounded.ExpandLess
-                    } else {
-                        Icons.Rounded.ExpandMore
-                    },
-                    contentDescription = "Toggle advanced fields",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-            AnimatedVisibility(
-                visible = uiState.showAdvancedOptions,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                AnimatedVisibility(
+                    visible = uiState.showAdvancedOptions,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
                 ) {
-                    OutlinedTextField(
-                        value = uiState.quantityText,
-                        onValueChange = onQuantityChange,
-                        label = { Text("Qty") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .weight(0.8f)
-                            .testTag("quantity_input")
-                    )
-                    OutlinedTextField(
-                        value = uiState.discountText,
-                        onValueChange = onDiscountChange,
-                        label = { Text("Disc %") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("discount_input")
-                    )
-                    OutlinedTextField(
-                        value = uiState.cessRateText,
-                        onValueChange = onCessRateChange,
-                        label = { Text("Cess %") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("cess_input")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.quantityText,
+                            onValueChange = onQuantityChange,
+                            label = { Text("Qty") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .weight(0.8f)
+                                .testTag("quantity_input")
+                        )
+                        OutlinedTextField(
+                            value = uiState.discountText,
+                            onValueChange = onDiscountChange,
+                            label = { Text("Disc %") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("discount_input")
+                        )
+                        OutlinedTextField(
+                            value = uiState.cessRateText,
+                            onValueChange = onCessRateChange,
+                            label = { Text("Cess %") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cess_input")
+                        )
+                    }
                 }
             }
         }
@@ -1007,7 +1200,11 @@ private fun AllSlabsComparisonCard(
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = "Tap any row to switch rate (0% to 40%)",
+                            text = if (result.input.taxMode == TaxMode.FROM_TAX) {
+                                "Tap any row to switch rate (0.25% to 40%)"
+                            } else {
+                                "Tap any row to switch rate (0% to 40%)"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1034,7 +1231,12 @@ private fun AllSlabsComparisonCard(
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text("Rate", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(0.65f))
-                        Text("Base", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                        Text(
+                            if (result.input.taxMode == TaxMode.FROM_TAX) "Taxable" else "Base",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.End
+                        )
                         Text("GST", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
                         Text("Total", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1.05f), textAlign = TextAlign.End)
                     }

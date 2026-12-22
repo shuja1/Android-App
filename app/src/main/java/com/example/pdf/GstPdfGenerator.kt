@@ -16,6 +16,7 @@ import com.example.domain.GstCalculationResult
 import com.example.domain.GstCalculatorEngine
 import com.example.domain.PdfReportMetadata
 import com.example.domain.SupplyType
+import com.example.domain.TaxMode
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -210,15 +211,20 @@ object GstPdfGenerator {
 
         // 4. Tax Breakdown Table
         val rows = buildList {
-            add("Entered Unit Price" to GstCalculatorEngine.formatMoney(result.input.amount, currency))
-            if (result.input.quantity > 1) {
-                add("Quantity" to "${result.input.quantity} units")
-            }
-            if (result.discountAmount > BigDecimal.ZERO) {
-                add(
-                    "Discount (${GstCalculatorEngine.formatRate(result.input.discountPercent)}%)" to
-                        "- ${GstCalculatorEngine.formatMoney(result.discountAmount, currency)}"
-                )
+            if (result.input.taxMode == TaxMode.FROM_TAX) {
+                add("Calculation Basis" to "Reverse from Tax Details (${GstCalculatorEngine.formatRate(result.input.gstRatePercent)}% GST)")
+                add("Entered GST Tax" to GstCalculatorEngine.formatMoney(result.totalGstAmount, currency))
+            } else {
+                add("Entered Unit Price" to GstCalculatorEngine.formatMoney(result.input.amount, currency))
+                if (result.input.quantity > 1) {
+                    add("Quantity" to "${result.input.quantity} units")
+                }
+                if (result.discountAmount > BigDecimal.ZERO) {
+                    add(
+                        "Discount (${GstCalculatorEngine.formatRate(result.input.discountPercent)}%)" to
+                            "- ${GstCalculatorEngine.formatMoney(result.discountAmount, currency)}"
+                    )
+                }
             }
             add("Net Taxable Value" to GstCalculatorEngine.formatMoney(result.netTaxableAmount, currency))
             if (result.input.supplyType == SupplyType.INTRA_STATE) {
@@ -237,10 +243,12 @@ object GstPdfGenerator {
                 )
             }
             if (result.cessAmount > BigDecimal.ZERO) {
-                add(
-                    "Compensation Cess (${GstCalculatorEngine.formatRate(result.input.cessRatePercent)}%)" to
-                        GstCalculatorEngine.formatMoney(result.cessAmount, currency)
-                )
+                val cessLabel = if (result.input.taxMode == TaxMode.FROM_TAX) {
+                    "Compensation Cess (Entered)"
+                } else {
+                    "Compensation Cess (${GstCalculatorEngine.formatRate(result.input.cessRatePercent)}%)"
+                }
+                add(cessLabel to GstCalculatorEngine.formatMoney(result.cessAmount, currency))
             }
             add("Total GST + Cess (${GstCalculatorEngine.formatRate(result.effectiveTaxSharePercent)}% of Gross)" to GstCalculatorEngine.formatMoney(result.totalTaxWithCess, currency))
             add("Gross Invoice Total" to GstCalculatorEngine.formatMoney(result.grandTotalAmount, currency))

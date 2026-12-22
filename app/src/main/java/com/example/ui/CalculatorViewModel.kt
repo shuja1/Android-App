@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.GstHistoryRepository
 import com.example.data.PlayStoreDocsContent
 import com.example.domain.BusinessProfile
+import com.example.domain.FromTaxInputMode
 import com.example.domain.GstCalculationInput
 import com.example.domain.GstCalculationResult
 import com.example.domain.GstCalculatorEngine
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 data class CalculatorUiState(
@@ -30,6 +32,10 @@ data class CalculatorUiState(
     val cessRateText: String = "0",
     val quantityText: String = "1",
     val discountText: String = "0",
+    val fromTaxInputMode: FromTaxInputMode = FromTaxInputMode.SPLIT_TAX,
+    val cgstAmountText: String = "900",
+    val sgstAmountText: String = "900",
+    val cessAmountText: String = "",
     val showAdvancedOptions: Boolean = false,
     val showAllSlabsComparison: Boolean = false,
     val taxMode: TaxMode = TaxMode.EXCLUSIVE,
@@ -174,11 +180,119 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onTaxModeChange(mode: TaxMode) {
-        _uiState.update { recalculate(it.copy(taxMode = mode)) }
+        _uiState.update { current ->
+            if (current.taxMode == mode) return@update current
+            val prevResult = current.result
+            val next = when {
+                mode == TaxMode.FROM_TAX -> {
+                    val seededGst = prevResult.totalGstAmount
+                    val seededCgst = prevResult.cgstAmount.takeIf { current.supplyType == SupplyType.INTRA_STATE }
+                        ?: seededGst.divide(BigDecimal("2"), 2, RoundingMode.HALF_UP)
+                    val seededSgst = prevResult.sgstAmount.takeIf { current.supplyType == SupplyType.INTRA_STATE }
+                        ?: seededGst.subtract(seededCgst)
+                    val seededCess = prevResult.cessAmount.takeIf { it > BigDecimal.ZERO }
+                    current.copy(
+                        taxMode = mode,
+                        amountText = formatCleanDecimal(seededGst),
+                        cgstAmountText = formatCleanDecimal(seededCgst),
+                        sgstAmountText = formatCleanDecimal(seededSgst),
+                        cessAmountText = seededCess?.let { formatCleanDecimal(it) }.orEmpty()
+                    )
+                }
+                current.taxMode == TaxMode.FROM_TAX && mode == TaxMode.EXCLUSIVE -> {
+                    current.copy(
+                        taxMode = mode,
+                        amountText = formatCleanDecimal(prevResult.netTaxableAmount)
+                    )
+                }
+                current.taxMode == TaxMode.FROM_TAX && mode == TaxMode.INCLUSIVE -> {
+                    current.copy(
+                        taxMode = mode,
+                        amountText = formatCleanDecimal(prevResult.grandTotalAmount)
+                    )
+                }
+                else -> current.copy(taxMode = mode)
+            }
+            recalculate(next)
+        }
+    }
+
+    fun onFromTaxInputModeChange(inputMode: FromTaxInputMode) {
+        _uiState.update { current ->
+            if (current.fromTaxInputMode == inputMode) return@update current
+            val next = if (inputMode == FromTaxInputMode.SPLIT_TAX) {
+                val totalTax = current.amountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                val half = totalTax.divide(BigDecimal("2"), 2, RoundingMode.HALF_UP)
+                val otherHalf = totalTax.subtract(half)
+                current.copy(
+                    fromTaxInputMode = inputMode,
+                    cgstAmountText = formatCleanDecimal(half),
+                    sgstAmountText = formatCleanDecimal(otherHalf)
+                )
+            } else {
+                val cgst = current.cgstAmountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                val sgst = current.sgstAmountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                current.copy(
+                    fromTaxInputMode = inputMode,
+                    amountText = formatCleanDecimal(cgst.add(sgst))
+                )
+            }
+            recalculate(next)
+        }
+    }
+
+    fun onCgstAmountChange(newValue: String) {
+        val sanitized = sanitizeDecimalInput(newValue)
+        _uiState.update {
+            recalculate(
+                it.copy(
+                    cgstAmountText = sanitized,
+                    sgstAmountText = sanitized
+                )
+            )
+        }
+    }
+
+    fun onSgstAmountChange(newValue: String) {
+        val sanitized = sanitizeDecimalInput(newValue)
+        _uiState.update {
+            recalculate(
+                it.copy(
+                    cgstAmountText = sanitized,
+                    sgstAmountText = sanitized
+                )
+            )
+        }
+    }
+
+    fun onCessAmountChange(newValue: String) {
+        val sanitized = sanitizeDecimalInput(newValue)
+        _uiState.update { recalculate(it.copy(cessAmountText = sanitized)) }
     }
 
     fun onSupplyTypeChange(supplyType: SupplyType) {
-        _uiState.update { recalculate(it.copy(supplyType = supplyType)) }
+        _uiState.update { current ->
+            val next = if (current.taxMode == TaxMode.FROM_TAX && current.supplyType != supplyType) {
+                if (supplyType == SupplyType.INTER_STATE) {
+                    current.copy(
+                        supplyType = supplyType,
+                        amountText = formatCleanDecimal(current.result.totalGstAmount)
+                    )
+                } else {
+                    val total = current.result.totalGstAmount
+                    val half = total.divide(BigDecimal("2"), 2, RoundingMode.HALF_UP)
+                    val other = total.subtract(half)
+                    current.copy(
+                        supplyType = supplyType,
+                        cgstAmountText = formatCleanDecimal(half),
+                        sgstAmountText = formatCleanDecimal(other)
+                    )
+                }
+            } else {
+                current.copy(supplyType = supplyType)
+            }
+            recalculate(next)
+        }
     }
 
     fun toggleAdvancedOptions() {
@@ -223,7 +337,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             currencySymbol = res.input.currencySymbol,
             netTaxableFormatted = GstCalculatorEngine.formatMoney(res.netTaxableAmount, res.input.currencySymbol),
             totalTaxFormatted = GstCalculatorEngine.formatMoney(res.totalTaxWithCess, res.input.currencySymbol),
-            grandTotalFormatted = GstCalculatorEngine.formatMoney(res.grandTotalAmount, res.input.currencySymbol)
+            grandTotalFormatted = GstCalculatorEngine.formatMoney(res.grandTotalAmount, res.input.currencySymbol),
+            fromTaxInputMode = res.input.fromTaxInputMode,
+            cgstInputAmount = res.input.cgstInputAmount.toPlainString(),
+            sgstInputAmount = res.input.sgstInputAmount.toPlainString(),
+            cessInputAmount = res.input.cessInputAmount.toPlainString()
         )
         viewModelScope.launch {
             repository.saveCalculation(item)
@@ -249,6 +367,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 cessRateText = saved.cessRatePercent,
                 quantityText = saved.quantity.toString(),
                 discountText = saved.discountPercent,
+                fromTaxInputMode = saved.fromTaxInputMode,
+                cgstAmountText = saved.cgstInputAmount.takeIf { it != "0" && it != "0.00" } ?: "",
+                sgstAmountText = saved.sgstInputAmount.takeIf { it != "0" && it != "0.00" } ?: "",
+                cessAmountText = saved.cessInputAmount.takeIf { it != "0" && it != "0.00" } ?: "",
                 showAdvancedOptions = showAdv,
                 taxMode = saved.taxMode,
                 supplyType = saved.supplyType,
@@ -271,7 +393,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 discountPercent = saved.discountPercent.toBigDecimalOrNull() ?: BigDecimal.ZERO,
                 taxMode = saved.taxMode,
                 supplyType = saved.supplyType,
-                currencySymbol = saved.currencySymbol
+                currencySymbol = saved.currencySymbol,
+                fromTaxInputMode = saved.fromTaxInputMode,
+                cgstInputAmount = saved.cgstInputAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+                sgstInputAmount = saved.sgstInputAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+                cessInputAmount = saved.cessInputAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO
             )
         )
     }
@@ -310,6 +436,9 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         val cessRate = state.cessRateText.toBigDecimalOrNull() ?: BigDecimal.ZERO
         val qty = state.quantityText.toIntOrNull()?.coerceAtLeast(1) ?: 1
         val discount = state.discountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+        val cgstInput = state.cgstAmountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+        val sgstInput = state.sgstAmountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+        val cessInput = state.cessAmountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
 
         val result = GstCalculatorEngine.calculate(
             GstCalculationInput(
@@ -320,10 +449,22 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 discountPercent = discount,
                 taxMode = state.taxMode,
                 supplyType = state.supplyType,
-                currencySymbol = state.currencySymbol
+                currencySymbol = state.currencySymbol,
+                fromTaxInputMode = state.fromTaxInputMode,
+                cgstInputAmount = cgstInput,
+                sgstInputAmount = sgstInput,
+                cessInputAmount = cessInput
             )
         )
         return state.copy(result = result)
+    }
+
+    private fun formatCleanDecimal(value: BigDecimal): String {
+        return if (value.compareTo(BigDecimal.ZERO) == 0) {
+            "0"
+        } else {
+            value.stripTrailingZeros().toPlainString()
+        }
     }
 
     private fun sanitizeDecimalInput(raw: String): String {
