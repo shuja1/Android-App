@@ -3,42 +3,489 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy - Elemensys GST Calculator</title>
+  <meta name="description" content="Privacy Policy for Elemensys GST Calculator Android App — Offline GST, Basic Calculator, Unit Converter, HSN Directory & PDF Report Generator." />
+  <title>Privacy Policy — Elemensys GST Calculator</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.65; color: #111c18; max-width: 780px; margin: 40px auto; padding: 0 20px; background: #f4f7f5; }
-    .card { background: #ffffff; border: 1px solid #d2ddd8; border-radius: 14px; padding: 28px 32px; }
-    h1 { color: #0b6e4f; margin-top: 0; }
-    h2 { color: #07593f; margin-top: 24px; }
-    .meta { color: #42544d; font-size: 0.95rem; margin-bottom: 20px; }
+    :root {
+      --primary: #0b6e4f;
+      --primary-dark: #07593f;
+      --primary-soft: #e6f7f0;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --surface-alt: #f8fbf9;
+      --text: #111c18;
+      --text-muted: #42544d;
+      --border: #d2ddd8;
+      --shadow: 0 10px 30px rgba(7, 89, 63, 0.08);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #5ee0b2;
+        --primary-dark: #0e7c59;
+        --primary-soft: #113529;
+        --accent: #fbbf24;
+        --accent-soft: #3b2606;
+        --bg: #0c1411;
+        --surface: #131e1a;
+        --surface-alt: #182722;
+        --text: #e1eae6;
+        --text-muted: #a6bab2;
+        --border: #263730;
+        --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #07593f 0%, #0e7c59 100%);
+      color: #ffffff;
+      padding: 48px 20px 64px;
+      border-bottom: 4px solid #f59e0b;
+    }
+
+    .hero-inner {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.85rem, 3.5vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      color: #d1f5e4;
+      font-size: 1.05rem;
+      max-width: 680px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      margin-top: 22px;
+      font-size: 0.9rem;
+      color: #e6f7f0;
+    }
+
+    .meta-bar span strong {
+      color: #ffffff;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: -34px auto 56px;
+      padding: 0 20px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .summary-badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .summary-card h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .summary-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .policy-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(22px, 4vw, 40px);
+      box-shadow: var(--shadow);
+    }
+
+    .toc {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 28px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .toc-links {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px 18px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .toc-links a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .toc-links a:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      padding-top: 12px;
+      margin-bottom: 26px;
+    }
+
+    section:last-of-type {
+      margin-bottom: 0;
+    }
+
+    h2 {
+      color: var(--primary);
+      font-size: 1.28rem;
+      font-weight: 700;
+      margin: 0 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--text);
+    }
+
+    ul {
+      margin: 8px 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .highlight-box {
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      border-radius: 0 12px 12px 0;
+      padding: 14px 18px;
+      margin: 14px 0;
+      font-size: 0.95rem;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .permission-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+
+    .permission-table th,
+    .permission-table td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .permission-table th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .permission-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .contact-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .contact-btn {
+      display: inline-block;
+      background: #0b6e4f;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .contact-btn:hover {
+      background: #07593f;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      margin-top: 28px;
+      padding: 0 16px;
+    }
+
+    @media print {
+      .hero {
+        background: #07593f !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .contact-btn {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Privacy Policy — Elemensys GST Calculator</h1>
-    <p class="meta">
-      <strong>Effective Date:</strong> November 14, 2026<br />
-      <strong>Developer:</strong> Elemensys<br />
-      <strong>Contact Email:</strong> <a href="mailto:teamelemensys@gmail.com">teamelemensys@gmail.com</a>
-    </p>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="brand-pill">Elemensys&reg; &bull; Google Play Policy Compliant</div>
+      <h1>Privacy Policy</h1>
+      <p class="hero-subtitle">
+        Elemensys GST Calculator is built with a strict offline-first, zero-tracking architecture to protect your financial calculations and privacy.
+      </p>
+      <div class="meta-bar">
+        <span><strong>App Name:</strong> Elemensys GST Calculator</span>
+        <span><strong>Developer:</strong> Elemensys</span>
+        <span><strong>Effective Date:</strong> November 14, 2026</span>
+      </div>
+    </div>
+  </header>
 
-    <h2>1. Overview</h2>
-    <p>Elemensys provides <strong>Elemensys GST Calculator</strong> as an offline utility application for calculating Goods and Services Tax (GST) with step-by-step breakdowns and generating PDF calculation reports.</p>
+  <main class="container">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-badge">Data Collection</span>
+        <h3>Zero Data Collected</h3>
+        <p>We do not collect, transmit, or sell personal, financial, or device data.</p>
+      </div>
+      <div class="summary-card">
+        <span class="summary-badge">100% Offline</span>
+        <h3>On-Device Storage</h3>
+        <p>Calculations, saved reports, and optional PDF headers stay strictly on your device.</p>
+      </div>
+      <div class="summary-card">
+        <span class="summary-badge">Permissions</span>
+        <h3>No Broad Permissions</h3>
+        <p>Uses Android's system file picker and FileProvider only when you export a PDF.</p>
+      </div>
+    </div>
 
-    <h2>2. Information Collection and Use</h2>
-    <p>Elemensys GST Calculator does <strong>not</strong> collect, transmit, sell, or share any personal data, financial calculations, or device identifiers.</p>
-    <ul>
-      <li>All GST inputs, saved calculation history, and optional PDF business header fields (Business Name, GSTIN, Address) remain stored exclusively on your device.</li>
-      <li>The app operates completely offline with no account sign-in, no analytics trackers, and no advertising SDKs.</li>
-    </ul>
+    <article class="policy-card">
+      <nav class="toc" aria-label="Privacy Policy Sections">
+        <p class="toc-title">Table of Contents</p>
+        <ul class="toc-links">
+          <li><a href="#overview">1. Overview &amp; Scope</a></li>
+          <li><a href="#information">2. Information We Do Not Collect</a></li>
+          <li><a href="#local-storage">3. Local On-Device Storage</a></li>
+          <li><a href="#pdf-export">4. PDF Export &amp; File Sharing</a></li>
+          <li><a href="#permissions">5. App Permissions</a></li>
+          <li><a href="#third-party">6. Third-Party Services &amp; Ads</a></li>
+          <li><a href="#children">7. Children's Privacy</a></li>
+          <li><a href="#changes">8. Policy Updates &amp; Contact</a></li>
+        </ul>
+      </nav>
 
-    <h2>3. PDF Export &amp; File Access</h2>
-    <p>When you export a PDF report, saving uses the Android Storage Access Framework (system file picker) and sharing uses a temporary Android FileProvider URI. The app does not request broad storage permissions.</p>
+      <section id="overview">
+        <h2>1. Overview &amp; Scope</h2>
+        <p>
+          Elemensys ("we", "our", or "us") developed <strong>Elemensys GST Calculator</strong> as an independent, offline business and tax calculation utility application. This Privacy Policy explains how information is handled when you use the app, including the GST Calculator, Step-by-Step Breakdown, Basic Arithmetic Calculator, All-in-One Unit Converter, HSN/SAC Directory, and PDF Report Exporter.
+        </p>
+        <div class="highlight-box">
+          <strong>Key Commitment:</strong> Elemensys GST Calculator does not require user registration, login, or internet access, and never uploads your inputs or PDF reports to any server.
+        </div>
+      </section>
 
-    <h2>4. Third-Party Services</h2>
-    <p>No third-party advertising networks or tracking SDKs are integrated into this application.</p>
+      <section id="information">
+        <h2>2. Information We Do Not Collect</h2>
+        <p>We do <strong>not</strong> collect, access, store on external servers, or share any of the following:</p>
+        <ul>
+          <li>Personal identifiers (name, email address, phone number, or account credentials).</li>
+          <li>Financial figures, tax calculations, invoice amounts, HSN codes, or party names entered into the calculator.</li>
+          <li>Location data, contacts, photos, camera, microphone, or advertising identifiers (AAID).</li>
+          <li>Usage analytics, crash telemetry, or behavioral tracking profiles.</li>
+        </ul>
+      </section>
 
-    <h2>5. Contact Us</h2>
-    <p>For privacy inquiries, email <a href="mailto:teamelemensys@gmail.com">teamelemensys@gmail.com</a>.</p>
-  </div>
+      <section id="local-storage">
+        <h2>3. Local On-Device Storage</h2>
+        <p>
+          To provide convenience features, the app stores select preferences locally on your device using Android DataStore Preferences:
+        </p>
+        <ul>
+          <li><strong>Saved GST Calculations:</strong> Calculations you choose to save for future reference or PDF re-export.</li>
+          <li><strong>Optional Business Header Details:</strong> Any Business Name, GSTIN, or Business Address you voluntarily enter to appear on your exported PDF reports.</li>
+          <li><strong>Display Preferences:</strong> Your chosen currency symbol (e.g., INR, USD, EUR, GBP, AED) and Play Store readiness checklist state.</li>
+        </ul>
+        <p>
+          You can clear saved calculations at any time inside the app or remove all local app data via your Android device settings or by uninstalling the app.
+        </p>
+      </section>
+
+      <section id="pdf-export">
+        <h2>4. PDF Export &amp; File Sharing</h2>
+        <p>When you export a calculation as a PDF report, the document is generated entirely offline on your device:</p>
+        <ul>
+          <li><strong>Save PDF to Device:</strong> Uses the Android Storage Access Framework (system document picker), granting one-time access strictly to the destination folder and file you select.</li>
+          <li><strong>Share PDF Report:</strong> Creates a temporary PDF file in the app's private cache directory and shares it via Android's secure <code>FileProvider</code> solely with the application you explicitly choose (such as email or messaging apps).</li>
+        </ul>
+      </section>
+
+      <section id="permissions">
+        <h2>5. App Permissions</h2>
+        <p>Elemensys GST Calculator follows the principle of least privilege and requests zero dangerous runtime permissions:</p>
+        <div class="table-wrap">
+          <table class="permission-table">
+            <thead>
+              <tr>
+                <th>Permission / Capability</th>
+                <th>Status</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Storage Permissions (READ/WRITE_EXTERNAL_STORAGE, READ_MEDIA_*)</td>
+                <td>Not Requested</td>
+                <td>Replaced by zero-permission Android Storage Access Framework</td>
+              </tr>
+              <tr>
+                <td>Location, Camera, Microphone, Contacts</td>
+                <td>Not Requested</td>
+                <td>Not required for tax, arithmetic, or unit conversion features</td>
+              </tr>
+              <tr>
+                <td>FileProvider (Internal Cache URI)</td>
+                <td>User-Initiated Only</td>
+                <td>Shares temporary exported PDF reports when you tap Share PDF</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="third-party">
+        <h2>6. Third-Party Services &amp; Ads</h2>
+        <p>
+          Elemensys GST Calculator contains <strong>no advertisements</strong> and does <strong>not</strong> integrate third-party advertising networks, social login SDKs, or analytics trackers.
+        </p>
+      </section>
+
+      <section id="children">
+        <h2>7. Children's Privacy</h2>
+        <p>
+          Elemensys GST Calculator is a general-audience business and educational calculation utility. Because the app collects no personal information from any user, we do not knowingly collect personal data from children under 13 (or the applicable age in your jurisdiction).
+        </p>
+      </section>
+
+      <section id="changes">
+        <h2>8. Policy Updates &amp; Contact</h2>
+        <p>
+          If future updates introduce new capabilities that affect how data is handled, we will update this Privacy Policy and revise the Effective Date at the top of this page prior to release.
+        </p>
+        <div class="contact-box">
+          <div>
+            <strong>Questions or Privacy Inquiries?</strong><br />
+            <span>Developer: Elemensys &bull; Email: <a href="mailto:teamelemensys@gmail.com">teamelemensys@gmail.com</a></span>
+          </div>
+          <a class="contact-btn" href="mailto:teamelemensys@gmail.com">Contact Elemensys</a>
+        </div>
+      </section>
+    </article>
+
+    <footer>
+      &copy; 2026 Elemensys. All rights reserved. &bull; Elemensys GST Calculator
+    </footer>
+  </main>
 </body>
 </html>
